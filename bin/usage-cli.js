@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 
-const API_URL = "http://localhost:3456/api/usage";
+const DEFAULT_API_URL = "http://localhost:3456/api/usage";
 
 function getLastAssistantUsage(transcriptPath) {
   try {
@@ -48,6 +48,9 @@ function parseArgs(argv) {
       i++;
     } else if (argv[i] === "--session" && argv[i + 1]) {
       args.session = argv[i + 1];
+      i++;
+    } else if (argv[i] === "--url" && argv[i + 1]) {
+      args.url = argv[i + 1];
       i++;
     } else if (argv[i] === "--stop") {
       args.stop = true;
@@ -111,7 +114,8 @@ async function main() {
   if (tool_name) body.tool_name = tool_name;
 
   try {
-    const res = await fetch(API_URL, {
+    const apiUrl = flags.url || process.env.USAGE_SERVER_URL || DEFAULT_API_URL;
+    const res = await fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
