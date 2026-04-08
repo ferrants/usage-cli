@@ -1,6 +1,30 @@
 #!/usr/bin/env node
 
+import { readFileSync } from "node:fs";
+
 const API_URL = "http://localhost:3456/api/usage";
+
+function getLastAssistantUsage(transcriptPath) {
+  try {
+    const data = readFileSync(transcriptPath, "utf-8");
+    const lines = data.trimEnd().split("\n");
+    // Walk backwards to find the last assistant message with usage
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const entry = JSON.parse(lines[i]);
+      if (entry.message?.role === "assistant" && entry.message?.usage) {
+        const u = entry.message.usage;
+        return {
+          model: entry.message.model || "unknown",
+          tokens_in: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0),
+          tokens_out: u.output_tokens || 0,
+        };
+      }
+    }
+  } catch {
+    // transcript unreadable, fall through
+  }
+  return null;
+}
 
 async function readStdin() {
   // Return empty string if stdin is a TTY (no piped input)
@@ -54,11 +78,17 @@ async function main() {
     try {
       const json = JSON.parse(stdinData);
       if (json.session_id) session_id = json.session_id;
-      if (json.usage) {
-        tokens_in = json.usage.input_tokens || 0;
-        tokens_out = json.usage.output_tokens || 0;
-      }
       if (json.tool_name) tool_name = json.tool_name;
+
+      // Read actual token usage from the transcript file
+      if (json.transcript_path) {
+        const usage = getLastAssistantUsage(json.transcript_path);
+        if (usage) {
+          tokens_in = usage.tokens_in;
+          tokens_out = usage.tokens_out;
+          model = usage.model;
+        }
+      }
     } catch {
       console.error("usage-cli: failed to parse stdin JSON, using flags only");
     }
