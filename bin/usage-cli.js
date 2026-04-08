@@ -26,6 +26,25 @@ function getLastAssistantUsage(transcriptPath) {
   return null;
 }
 
+function getLastSkillName(transcriptPath) {
+  try {
+    const data = readFileSync(transcriptPath, "utf-8");
+    const lines = data.trimEnd().split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const entry = JSON.parse(lines[i]);
+      if (entry.message?.role === "assistant" && Array.isArray(entry.message.content)) {
+        const skillBlock = entry.message.content.find(
+          (b) => b.type === "tool_use" && b.name === "Skill" && b.input?.skill
+        );
+        if (skillBlock) return skillBlock.input.skill;
+      }
+    }
+  } catch {
+    // transcript unreadable, fall through
+  }
+  return null;
+}
+
 async function readStdin() {
   // Return empty string if stdin is a TTY (no piped input)
   if (process.stdin.isTTY) return "";
@@ -75,6 +94,7 @@ async function main() {
   let model = flags.model || "unknown";
   let event = flags.stop ? "stop" : "tool_use";
   let tool_name = undefined;
+  let skill_name = undefined;
 
   // Try to parse stdin JSON (from Claude Code hook)
   if (stdinData.trim()) {
@@ -90,6 +110,11 @@ async function main() {
           tokens_in = usage.tokens_in;
           tokens_out = usage.tokens_out;
           model = usage.model;
+        }
+
+        // Extract specific skill name when tool is Skill
+        if (tool_name === "Skill") {
+          skill_name = getLastSkillName(json.transcript_path);
         }
       }
     } catch {
@@ -112,6 +137,7 @@ async function main() {
   };
 
   if (tool_name) body.tool_name = tool_name;
+  if (skill_name) body.skill_name = skill_name;
 
   try {
     const apiUrl = flags.url || process.env.USAGE_SERVER_URL || DEFAULT_API_URL;
