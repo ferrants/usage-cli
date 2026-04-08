@@ -1,0 +1,9 @@
+{
+  "name": "usage-cli",
+  "version": "1.0.0",
+  "description": "CLI that Claude Code hooks call to report token usage to a usage-server instance",
+  "type": "module",
+  "bin": {
+    "usage-cli": "bin/usage-cli.js"
+  }
+}
